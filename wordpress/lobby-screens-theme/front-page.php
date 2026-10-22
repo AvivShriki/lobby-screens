@@ -635,30 +635,60 @@ armRotators();
   shabbat();  setInterval(shabbat, SHABBAT_EVERY);
 })();
 
-/* ---- data refresh (brief §17-18) ----
-   The feeds are server-rendered, so the only way to get fresh news onto a
-   screen that never gets touched is to reload the page. Two rules make that
-   safe for an unattended display:
+/* ---- page refresh (brief §17-18) ----
+   The page reloads itself so that new code, a new design and a fresh ynet
+   ticker reach a screen nobody will ever touch. (The other feeds no longer
+   need this — v9.5 made ONE, Hebcal and the weather fetch themselves.)
+
+   Two rules make that safe for an unattended display:
      1. never reload blind. If the probe fails the network is down and a
         reload would replace a good screen with a browser error page — the
-        exact "broken screen" the brief rules out. Instead the last good
-        render stays up and a small badge admits the data is stale.
+        exact "broken screen" the brief rules out. The last good render stays
+        up and a small badge admits the data is stale.
      2. fade out first, so the refresh reads as a transition and not a flash.
-   The interval is longer than the feed transients (10 min), so a reload
-   always lands on data that has actually changed. */
+
+   v9.8 FIXES THE TWO REASONS THE TV STOPPED SEEING UPDATES. Aviv reported it
+   from the wall: the browser was current, the kiosk app was a week behind.
+   Both causes were ours.
+
+   ONE — navigator.onLine was a hard gate. Android's WebView answers it from
+   the device's idea of connectivity, which on a TV can be wrong and sticky;
+   when it says false this function returned before even trying, so the page
+   never reloaded and the wall froze on whatever it last had. That is the
+   exact failure the gate was written to prevent. The HEAD probe is the real
+   test and always was — onLine is a hint now, used only to paint the badge.
+
+   TWO — the reload was cacheable. GitHub Pages serves the HTML with
+   `cache-control: max-age=600` (measured), and a WebView is free to answer
+   location.reload() from that cache; between the edge, the app and the
+   device there is no one place to clear. So the URL carries a timestamp now
+   and every reload is an address nothing has ever seen. The stylesheet and
+   every asset are already content-hashed, so a fresh document pulls the
+   right versions of everything else with it. */
 (function(){
   var REFRESH=15*60*1000;
   var badge=document.getElementById('staleBadge');
   function stale(on){ if(badge) badge.classList.toggle('is-on',on); }
 
+  /* same page, same query, new address. The old stamp is dropped rather than
+     appended to, so the URL cannot grow without bound over days of uptime —
+     split-and-filter rather than a regex, because the regex version left a
+     dangling separator on two of the five cases and the unit test caught it. */
+  function freshUrl(){
+    var q=location.search.slice(1).split('&').filter(function(kv){
+      return kv && kv.indexOf('_t=') !== 0;
+    }).join('&');
+    return location.pathname + '?' + (q ? q+'&' : '') + '_t=' + Date.now();
+  }
+
   function cycle(){
-    if(!navigator.onLine){ stale(true); return; }
-    fetch(window.location.href,{method:'HEAD',cache:'no-store'})
+    var url=freshUrl();
+    fetch(url,{method:'HEAD',cache:'no-store'})
       .then(function(r){
         if(!r.ok) throw new Error('bad status');
         stale(false);
         document.body.classList.add('is-refreshing');
-        setTimeout(function(){ window.location.reload(); },700);
+        setTimeout(function(){ location.replace(url); },700);
       })
       .catch(function(){ stale(true); });
   }

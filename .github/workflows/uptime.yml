@@ -1,0 +1,74 @@
+name: Is the screen up
+
+# WHY THIS EXISTS
+# ---------------
+# On 2.11.2026 the screen was dark and nobody knew. The build had kept
+# succeeding and publishing all along — the domain had been suspended by the
+# registry for an unverified registrant email, so otzma.pro stopped resolving
+# and every visitor, the lobby TV included, got nothing. Aviv found it by
+# looking at it.
+#
+# That is the failure worth fixing. A screen nobody is sitting in front of
+# needs something other than a person to notice it is gone.
+#
+# DELIBERATELY A SEPARATE WORKFLOW. It must never gate publishing: the build
+# already learned that lesson in October, when a guard that failed the build
+# also stopped the ticker from refreshing. This job only looks and shouts.
+# When it fails, GitHub emails the repo owner — that is the whole alert.
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: The name still points somewhere real
+        # The suspension answered every name with 127.0.0.1, so a lookup that
+        # "worked" was not proof of anything. This checks what came back.
+        run: |
+          ip=$(dig +short lobby.otzma.pro A | tail -1)
+          echo "lobby.otzma.pro → ${ip:-(nothing)}"
+          ns=$(dig +short otzma.pro NS | tr '\n' ' ')
+          echo "otzma.pro NS → ${ns:-(nothing)}"
+          if [ -z "$ip" ]; then
+            echo "::error::lobby.otzma.pro does not resolve at all." ; exit 1
+          fi
+          if [ "$ip" = "127.0.0.1" ] || echo "$ns" | grep -qi "suspend\|hold"; then
+            echo "::error::The domain looks SUSPENDED by the registry — it answers 127.0.0.1 and/or is delegated to a hold server. This is a registrar matter, not a code one: complete the registrant verification at the registrar." ; exit 1
+          fi
+
+      - name: The screen answers, and is not empty
+        run: |
+          # `|| true` on purpose: when the host is unreachable curl exits
+          # non-zero and the step would die under `bash -e` before printing
+          # anything useful. We want our own message, not a bare exit code.
+          code=$(curl -sS -o page.html -w "%{http_code}" --max-time 25 "https://lobby.otzma.pro/?_t=$(date +%s)" || true)
+          code=${code:-000}
+          bytes=$(wc -c < page.html 2>/dev/null || echo 0)
+          echo "HTTP $code, ${bytes} bytes"
+          [ "$code" = "200" ] || { echo "::error::The screen returned HTTP $code." ; exit 1; }
+          [ "$bytes" -gt 20000 ] || { echo "::error::The page came back at ${bytes} bytes — too small to be the screen." ; exit 1; }
+          for needle in zone-ticker w-notices w-shabbat; do
+            grep -q "$needle" page.html || { echo "::error::'$needle' is missing from the live page." ; exit 1; }
+          done
+
+      - name: The certificate is not about to expire
+        # It renews on its own. This is here for the day it does not — 14 days
+        # is enough warning to act without it ever being urgent.
+        run: |
+          end=$(echo | openssl s_client -connect lobby.otzma.pro:443 -servername lobby.otzma.pro 2>/dev/null \
+                | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2 || true)
+          if [ -z "$end" ]; then
+            echo "::error::Could not read a certificate at all — the host did not complete a TLS handshake."
+            exit 1
+          fi
+          endts=$(date -d "$end" +%s)
+          days=$(( (endts - $(date +%s)) / 86400 ))
+          echo "certificate expires $end — $days days left"
+          [ "$days" -gt 14 ] || { echo "::error::The certificate expires in $days days and has not renewed." ; exit 1; }

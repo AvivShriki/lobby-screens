@@ -48,31 +48,47 @@ $lobby = array(
 	// advertise ones that have already passed — they had drifted a month behind
 	// and were refreshed on 9.10.2026, and each now falls on the weekday its own
 	// text names. Still waiting on real content.
+	/*
+	 * v9.9 — the building's house rules, from the poster עוצמה printed
+	 * ("שכנים יקרים", 29.12.2026). The four placeholder notices this replaces
+	 * were sample text from the first day and their dates were months past.
+	 *
+	 * NO DATES AND NO ICONS, both on purpose. These are standing rules rather
+	 * than events, so a date would say the rule expires; and Aviv asked for
+	 * the text alone. The panel draws each only when one is given.
+	 *
+	 * The text is the poster's, joined from its two printed lines per item
+	 * into one sentence. The only reconstruction is the quiet hours: the PDF's
+	 * right-to-left extraction put the digits in front of the words.
+	 */
 	'notices'  => array(
 		array(
-			'title'    => 'תחזוקת מעליות',
-			'detail'   => 'ביום שני הקרוב תתקיים בדיקה תקופתית במעליות הבניין.',
-			'date'     => '12.10.2026',
-			'icon'     => 'wrench',
-			'priority' => true,
+			'title'  => 'עישון בבניין',
+			'detail' => 'אין לעשן בשטח הלובי, המדרגות והמעלית. הקפידו על כך!',
+		),
+		array(
+			'title'  => 'פינוי אשפה',
+			'detail' => 'את הזבל יש לזרוק בפח המיועד בלבד! כך נוכל להנות מסביבה נקיה.',
 		),
 		array(
 			'title'  => 'הסדרי חניה',
-			'detail' => 'לתשומת לב הדיירים — החל מה-1 בנובמבר יחול שינוי בהסדרי החניה.',
-			'date'   => '20.10.2026',
-			'icon'   => 'car',
+			'detail' => 'חנו את רכבכם בחניה בצורה מסודרת כך שהמעבר יהיה נוח לכולם.',
 		),
 		array(
-			'title'  => 'עבודות אינסטלציה',
-			'detail' => 'ביום חמישי תבוצע עבודת תחזוקה במערכת המים בבניין.',
-			'date'   => '15.10.2026',
-			'icon'   => 'water',
+			'title'  => 'שימוש במעלית',
+			'detail' => 'אין להחזיק את המעלית שלא לצורך, ישנם שכנים אחרים שממתינים לה.',
 		),
 		array(
-			'title'  => 'ערב דיירים',
-			'detail' => 'ביום שלישי בשעה 19:30 יתקיים ערב דיירים בלובי הבניין.',
-			'date'   => '13.10.2026',
-			'icon'   => 'people',
+			'title'  => 'בטיחות בחלונות',
+			'detail' => 'נא לא להשליך חפצים/לכלוך מהחלון, הדבר מסוכן מאוד.',
+		),
+		array(
+			'title'  => 'בעלי כלבים',
+			'detail' => 'הכלב הוא ידידנו הטוב, לכן נקפיד להרים את צרכיו ולהשליך לפח.',
+		),
+		array(
+			'title'  => 'שעות מנוחה',
+			'detail' => 'שימרו על השקט בין השעות 14:00-16:00.',
 		),
 	),
 

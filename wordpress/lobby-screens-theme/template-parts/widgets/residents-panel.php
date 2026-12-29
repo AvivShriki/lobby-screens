@@ -58,9 +58,14 @@ $glyphs = array(
 
   <div class="w-notices-deck" data-rotator="<?php echo $multiple ? 10000 : 0; ?>" data-rotator-dots="noticesDots">
     <?php foreach ( $notices as $n => $notice ) : ?>
-      <?php $glyph = $glyphs[ $notice['icon'] ?? '' ] ?? $glyphs['bell']; ?>
+      <?php /* no icon unless the notice asks for one. It used to fall back to
+              the bell, which meant a notice could not opt out — and the house
+              rules do: Aviv wants them as text. */ ?>
+      <?php $glyph = $glyphs[ $notice['icon'] ?? '' ] ?? ''; ?>
       <article class="w-notice<?php echo 0 === $n ? ' is-active' : ''; ?>">
+        <?php if ( $glyph ) : ?>
         <svg class="w-notice-f f-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?php echo $glyph; // phpcs:ignore ?></svg>
+        <?php endif; ?>
         <h3 class="w-notice-f f-title"><?php echo esc_html( $notice['title'] ); ?></h3>
         <p class="w-notice-f f-body"><?php echo esc_html( $notice['detail'] ); ?></p>
         <?php if ( ! empty( $notice['date'] ) ) : ?>

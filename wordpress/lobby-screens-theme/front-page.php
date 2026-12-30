@@ -43,11 +43,27 @@ $lobby = array(
 	'welcome'  => 'ברוכים הבאים',
 	'motto'    => 'לבניין שלנו',
 
-	// PLACEHOLDER notices. Wording is the client's own example text from the
-	// brief; the dates are kept in the coming week so the demo screen doesn't
-	// advertise ones that have already passed — they had drifted a month behind
-	// and were refreshed on 9.10.2026, and each now falls on the weekday its own
-	// text names. Still waiting on real content.
+	/*
+	 * BACKGROUND MUSIC (v10.0). Aviv's call. I argued against putting sound in
+	 * the page — the screen reloads itself every 15 minutes and a track played
+	 * from here would restart on every one of them — and he asked for it
+	 * anyway, so the restart is solved rather than used as a reason to refuse.
+	 * See the music block in the script below.
+	 *
+	 * The licensing is Aviv's, separately: music in a managed building's lobby
+	 * is a public performance and wants ACUM and the Federation, or a library
+	 * whose licence already covers public playback.
+	 *
+	 * THE FILE IS NOT IN THE REPO and I did not choose one — the track is a
+	 * licensing decision, not a technical one. Drop an audio file at the path
+	 * below and it plays; with nothing there the page emits no <audio> at all,
+	 * so the screen never requests a file that does not exist.
+	 */
+	'music'    => array(
+		'file'   => 'assets/audio/lobby-loop.mp3',
+		'volume' => 0.35,
+	),
+
 	/*
 	 * v9.9 — the building's house rules, from the poster עוצמה printed
 	 * ("שכנים יקרים", 29.12.2026). The four placeholder notices this replaces
@@ -272,6 +288,19 @@ if ( isset( $_GET['theme'] ) && in_array( $_GET['theme'], $designs, true ) ) {
   <!-- brief §18: when the feeds can't be reached the screen keeps showing the
        last good render; this is the only hint that anything is stale. -->
   <div class="stale-badge" id="staleBadge">הנתונים מתעדכנים…</div>
+
+  <?php
+  /* Emitted only when the file is actually there: an <audio> pointing at a
+     missing track would have the screen fetch a 404 on every reload, forever,
+     and leave a broken element in the DOM for anyone debugging later. */
+  $music      = $lobby['music'] ?? array();
+  $music_rel  = $music['file'] ?? '';
+  $music_abs  = $music_rel ? get_stylesheet_directory() . '/' . ltrim( $music_rel, '/' ) : '';
+  if ( $music_rel && file_exists( $music_abs ) ) : ?>
+  <audio id="lobbyMusic" loop preload="auto"
+         src="<?php echo esc_url( lobby_screens_asset( $music_rel ) ); ?>"
+         data-volume="<?php echo esc_attr( (float) ( $music['volume'] ?? 0.35 ) ); ?>"></audio>
+  <?php endif; ?>
 </div><!-- /.fit -->
 
 <script>
@@ -651,6 +680,84 @@ armRotators();
   shabbat();  setInterval(shabbat, SHABBAT_EVERY);
 })();
 
+/* ---- background music (v10.0) ----
+   Aviv asked for it in the page. The reason I argued against that is the one
+   thing this block has to solve: the screen reloads itself every 15 minutes,
+   and a track started fresh on each load is not "one long piece running by
+   itself" — it is the same opening bar, four times an hour, forever.
+
+   So the position is carried across reloads in localStorage and the audio
+   picks up where the previous page left off. What a listener in the lobby
+   hears is one continuous piece; what the browser does is play four fifteen-
+   minute excerpts of it per hour.
+
+   AUTOPLAY WORKS HERE, which is not true of the open web. The kiosk app sets
+   mediaPlaybackRequiresUserGesture = false on its WebView (read in its
+   source, app/WebViewManager.kt:52), so no one has to press anything. In an
+   ordinary browser the play() promise is rejected and this block goes quiet
+   — the demo page is silent by design, not broken.
+
+   It also fades. The 700ms the refresh spends fading the page out is spent
+   fading the sound down with it, so the seam at each reload reads as the
+   screen breathing rather than as the music cutting. */
+(function(){
+  var el = document.getElementById('lobbyMusic');
+  if (!el) return;                       /* no track configured — nothing to do */
+
+  var KEY = 'lobbyMusicAt';
+  var TARGET = parseFloat(el.dataset.volume);
+  if (!isFinite(TARGET)) TARGET = 0.35;
+
+  function remember(v){ try { localStorage.setItem(KEY, v); } catch (e) {} }
+  function recall(){ try { return parseFloat(localStorage.getItem(KEY)); } catch (e) { return NaN; } }
+
+  /* one fader for both directions, so a fade already running is replaced
+     rather than fought over */
+  var fading = null;
+  function fade(to, ms){
+    if (fading) cancelAnimationFrame(fading);
+    var from = el.volume, t0 = performance.now();
+    (function step(now){
+      var k = Math.min(1, (now - t0) / ms);
+      el.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+      if (k < 1) fading = requestAnimationFrame(step); else fading = null;
+    })(t0);
+  }
+  window.lobbyFadeMusic = fade;          /* the refresh cycle calls this */
+
+  el.volume = 0;
+
+  /* THE RESUME CANNOT HANG OFF ONE EVENT. Whether loadedmetadata has already
+     fired by the time this script runs depends on whether the file was in
+     cache, and testing caught it both ways: on a cold load the event arrives
+     after play() has already started the track at zero, and on a warm one it
+     fired before the listener existed and the seek never happened at all.
+     So the seek is a function called from every point it could become
+     possible, and a flag makes the extra calls free. */
+  var restored = false;
+  function restore(){
+    if (restored || !el.duration || !isFinite(el.duration)) return;
+    restored = true;
+    var at = recall();
+    /* guard against a track swapped for a shorter one: seeking past the end
+       leaves some browsers stuck at zero */
+    if (isFinite(at) && at > 0 && at < el.duration - 1) {
+      try { el.currentTime = at; } catch (e) {}
+    }
+  }
+  el.addEventListener('loadedmetadata', restore);
+  el.addEventListener('canplay', restore);
+  restore();                              /* already loaded? then now */
+
+  el.addEventListener('playing', function(){ fade(TARGET, 5000); }, { once: true });
+
+  var p = el.play();
+  if (p && p.catch) p.catch(function(){ /* a browser blocked it; the kiosk does not */ });
+
+  setInterval(function(){ if (!el.paused) remember(el.currentTime.toFixed(1)); }, 5000);
+  window.addEventListener('pagehide', function(){ remember(el.currentTime.toFixed(1)); });
+})();
+
 /* ---- page refresh (brief §17-18) ----
    The page reloads itself so that new code, a new design and a fresh ynet
    ticker reach a screen nobody will ever touch. (The other feeds no longer
@@ -704,6 +811,9 @@ armRotators();
         if(!r.ok) throw new Error('bad status');
         stale(false);
         document.body.classList.add('is-refreshing');
+        /* take the sound down with the picture, so the reload is one gesture
+           rather than a fade plus an audible cut */
+        if (window.lobbyFadeMusic) window.lobbyFadeMusic(0, 650);
         setTimeout(function(){ location.replace(url); },700);
       })
       .catch(function(){ stale(true); });

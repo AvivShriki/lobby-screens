@@ -60,7 +60,7 @@ $lobby = array(
 	 * so the screen never requests a file that does not exist.
 	 */
 	'music'    => array(
-		'file'   => 'assets/audio/lobby-loop.mp3',
+		'file'   => 'assets/audio/lobby-loop.m4a',
 		'volume' => 0.35,
 	),
 

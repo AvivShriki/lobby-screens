@@ -752,7 +752,27 @@ armRotators();
   el.addEventListener('playing', function(){ fade(TARGET, 5000); }, { once: true });
 
   var p = el.play();
-  if (p && p.catch) p.catch(function(){ /* a browser blocked it; the kiosk does not */ });
+  if (p && p.catch) p.catch(function(){
+    /* A BROWSER REFUSED IT — "play() failed because the user didn't interact
+       with the document first". The kiosk never takes this path, because its
+       WebView ships with mediaPlaybackRequiresUserGesture = false. This is
+       for the screen opened on a desktop, which is how Aviv checks it, and
+       without it there is no way to hear the track to judge its volume.
+
+       The first click, key or tap anywhere starts it, and the listeners
+       remove themselves once they have done their job. Capture phase, so a
+       click landing on any element still counts. */
+    var kick = function(){
+      el.play().then(function(){
+        ['pointerdown', 'keydown', 'touchstart'].forEach(function(t){
+          document.removeEventListener(t, kick, true);
+        });
+      }).catch(function(){});
+    };
+    ['pointerdown', 'keydown', 'touchstart'].forEach(function(t){
+      document.addEventListener(t, kick, true);
+    });
+  });
 
   setInterval(function(){ if (!el.paused) remember(el.currentTime.toFixed(1)); }, 5000);
   window.addEventListener('pagehide', function(){ remember(el.currentTime.toFixed(1)); });
